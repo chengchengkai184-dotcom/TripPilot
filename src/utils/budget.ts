@@ -15,10 +15,13 @@ export const PRESET_CONFIGS: PresetConfig[] = [
     description: '控制支出，适合学生和背包客',
     targetRate: 0.65,
     ratios: {
-      hotel: 0.25,
-      food: 0.15,
-      flight: 0.35,
-      other: 0.25,
+      hotel: 0.22,
+      food: 0.14,
+      flight: 0.32,
+      localTransport: 0.1,
+      activity: 0.07,
+      visaInsurance: 0.05,
+      shoppingReserve: 0.1,
     },
   },
   {
@@ -26,10 +29,13 @@ export const PRESET_CONFIGS: PresetConfig[] = [
     description: '兼顾价格与体验',
     targetRate: 0.8,
     ratios: {
-      hotel: 0.3,
-      food: 0.2,
-      flight: 0.3,
-      other: 0.2,
+      hotel: 0.28,
+      food: 0.18,
+      flight: 0.28,
+      localTransport: 0.09,
+      activity: 0.07,
+      visaInsurance: 0.04,
+      shoppingReserve: 0.06,
     },
   },
   {
@@ -37,10 +43,13 @@ export const PRESET_CONFIGS: PresetConfig[] = [
     description: '住宿和餐饮更从容',
     targetRate: 0.92,
     ratios: {
-      hotel: 0.38,
-      food: 0.22,
-      flight: 0.25,
-      other: 0.15,
+      hotel: 0.35,
+      food: 0.2,
+      flight: 0.23,
+      localTransport: 0.08,
+      activity: 0.07,
+      visaInsurance: 0.03,
+      shoppingReserve: 0.04,
     },
   },
   {
@@ -48,10 +57,13 @@ export const PRESET_CONFIGS: PresetConfig[] = [
     description: '优先体验与品质',
     targetRate: 1,
     ratios: {
-      hotel: 0.45,
-      food: 0.25,
-      flight: 0.2,
-      other: 0.1,
+      hotel: 0.42,
+      food: 0.23,
+      flight: 0.18,
+      localTransport: 0.07,
+      activity: 0.05,
+      visaInsurance: 0.02,
+      shoppingReserve: 0.03,
     },
   },
 ]
@@ -95,7 +107,10 @@ export function sanitizeBudgetInput(input: BudgetInput): BudgetInput {
     hotelCost: sanitizeCostInput(input.hotelCost),
     foodCost: sanitizeCostInput(input.foodCost),
     flightCost: sanitizeCostInput(input.flightCost),
-    otherCost: sanitizeCostInput(input.otherCost),
+    localTransportCost: sanitizeCostInput(input.localTransportCost),
+    activityCost: sanitizeCostInput(input.activityCost),
+    visaInsuranceCost: sanitizeCostInput(input.visaInsuranceCost),
+    shoppingReserveCost: sanitizeCostInput(input.shoppingReserveCost),
     budgetLimit: sanitizeCostInput(input.budgetLimit),
   }
 }
@@ -113,13 +128,31 @@ export function generatePresetPlan(
   const hotelBudget = Math.round(targetTotal * preset.ratios.hotel)
   const foodBudget = Math.round(targetTotal * preset.ratios.food)
   const flightCost = Math.max(Math.round(targetTotal * preset.ratios.flight), 0)
+  const localTransportCost = Math.max(
+    Math.round(targetTotal * preset.ratios.localTransport),
+    0,
+  )
+  const activityCost = Math.max(
+    Math.round(targetTotal * preset.ratios.activity),
+    0,
+  )
+  const visaInsuranceCost = Math.max(
+    Math.round(targetTotal * preset.ratios.visaInsurance),
+    0,
+  )
   const hotelPerNight =
     nights === 0 ? 0 : Math.max(Math.round(hotelBudget / nights), 0)
   const foodPerDay = Math.max(Math.round(foodBudget / travelDays), 0)
   const finalHotelTotal = hotelPerNight * nights
   const finalFoodTotal = foodPerDay * travelDays
-  const otherCost = Math.max(
-    targetTotal - finalHotelTotal - finalFoodTotal - flightCost,
+  const shoppingReserveCost = Math.max(
+    targetTotal -
+      finalHotelTotal -
+      finalFoodTotal -
+      flightCost -
+      localTransportCost -
+      activityCost -
+      visaInsuranceCost,
     0,
   )
 
@@ -131,13 +164,20 @@ export function generatePresetPlan(
     hotelPerNight,
     foodPerDay,
     flightCost,
-    otherCost,
+    localTransportCost,
+    activityCost,
+    visaInsuranceCost,
+    shoppingReserveCost,
+    activityTransportTotal: localTransportCost + activityCost,
     nights,
     values: {
       hotelCost: String(hotelPerNight),
       foodCost: String(foodPerDay),
       flightCost: String(flightCost),
-      otherCost: String(otherCost),
+      localTransportCost: String(localTransportCost),
+      activityCost: String(activityCost),
+      visaInsuranceCost: String(visaInsuranceCost),
+      shoppingReserveCost: String(shoppingReserveCost),
     },
   }
 }
@@ -154,7 +194,10 @@ function createDefaultBudgetInput(): BudgetInput {
     hotelCost: '',
     foodCost: '',
     flightCost: '',
-    otherCost: '',
+    localTransportCost: '',
+    activityCost: '',
+    visaInsuranceCost: '',
+    shoppingReserveCost: '',
     budgetLimit: '5000',
   }
   const standardPlan = generatePresetPlan(
@@ -178,7 +221,10 @@ export function isDefaultBudgetInput(input: BudgetInput) {
     input.hotelCost === DEFAULT_BUDGET_INPUT.hotelCost &&
     input.foodCost === DEFAULT_BUDGET_INPUT.foodCost &&
     input.flightCost === DEFAULT_BUDGET_INPUT.flightCost &&
-    input.otherCost === DEFAULT_BUDGET_INPUT.otherCost &&
+    input.localTransportCost === DEFAULT_BUDGET_INPUT.localTransportCost &&
+    input.activityCost === DEFAULT_BUDGET_INPUT.activityCost &&
+    input.visaInsuranceCost === DEFAULT_BUDGET_INPUT.visaInsuranceCost &&
+    input.shoppingReserveCost === DEFAULT_BUDGET_INPUT.shoppingReserveCost &&
     input.budgetLimit === DEFAULT_BUDGET_INPUT.budgetLimit
   )
 }
@@ -247,8 +293,11 @@ function getLargestCostFocus(details: BudgetDetails) {
   const costs = [
     { label: '住宿', percentage: details.hotelPercentage },
     { label: '餐饮', percentage: details.foodPercentage },
-    { label: '机票', percentage: details.flightPercentage },
-    { label: '其他费用', percentage: details.otherPercentage },
+    { label: '往返机票', percentage: details.flightPercentage },
+    { label: '当地交通', percentage: details.localTransportPercentage },
+    { label: '门票与活动', percentage: details.activityPercentage },
+    { label: '签证与保险', percentage: details.visaInsurancePercentage },
+    { label: '购物及备用', percentage: details.shoppingReservePercentage },
   ]
   const largest = costs.reduce((current, next) =>
     next.percentage > current.percentage ? next : current,
@@ -263,23 +312,48 @@ export function calculateBudget(input: BudgetInput): BudgetDetails {
   const safeHotelCost = toMinimumNumber(safeInput.hotelCost, 0)
   const safeFoodCost = toMinimumNumber(safeInput.foodCost, 0)
   const safeFlightCost = toMinimumNumber(safeInput.flightCost, 0)
-  const safeOtherCost = toMinimumNumber(safeInput.otherCost, 0)
+  const safeLocalTransportCost = toMinimumNumber(
+    safeInput.localTransportCost,
+    0,
+  )
+  const safeActivityCost = toMinimumNumber(safeInput.activityCost, 0)
+  const safeVisaInsuranceCost = toMinimumNumber(
+    safeInput.visaInsuranceCost,
+    0,
+  )
+  const safeShoppingReserveCost = toMinimumNumber(
+    safeInput.shoppingReserveCost,
+    0,
+  )
   const safeBudgetLimit = toMinimumNumber(safeInput.budgetLimit, 0)
   const hotelTotal = safeHotelCost * Math.max(travelDays - 1, 0)
   const foodTotal = safeFoodCost * travelDays
-  const total = hotelTotal + foodTotal + safeFlightCost + safeOtherCost
+  const total =
+    hotelTotal +
+    foodTotal +
+    safeFlightCost +
+    safeLocalTransportCost +
+    safeActivityCost +
+    safeVisaInsuranceCost +
+    safeShoppingReserveCost
   const detailsWithoutTarget = {
     travelDays,
     hotelTotal,
     foodTotal,
     flightTotal: safeFlightCost,
-    otherTotal: safeOtherCost,
+    localTransportTotal: safeLocalTransportCost,
+    activityTotal: safeActivityCost,
+    visaInsuranceTotal: safeVisaInsuranceCost,
+    shoppingReserveTotal: safeShoppingReserveCost,
     total,
     dailyBudget: total / travelDays,
     hotelPercentage: getPercentage(hotelTotal, total),
     foodPercentage: getPercentage(foodTotal, total),
     flightPercentage: getPercentage(safeFlightCost, total),
-    otherPercentage: getPercentage(safeOtherCost, total),
+    localTransportPercentage: getPercentage(safeLocalTransportCost, total),
+    activityPercentage: getPercentage(safeActivityCost, total),
+    visaInsurancePercentage: getPercentage(safeVisaInsuranceCost, total),
+    shoppingReservePercentage: getPercentage(safeShoppingReserveCost, total),
   }
 
   return {
@@ -318,27 +392,39 @@ export function analyzeBudget(details: BudgetDetails): BudgetAnalysisResult {
   }
 
   if (details.target.status === 'over-budget') {
-    suggestions.push('优先检查住宿、机票和其他费用中的大额支出')
+    suggestions.push('优先检查住宿、机票和补充费用中的大额支出')
   } else if (details.target.status === 'near-limit') {
     suggestions.push('当前预算接近上限，建议减少非必要支出')
   } else if (details.target.status === 'unset') {
     suggestions.push('设置总预算上限后，可以查看剩余额度和超支情况')
   }
 
-  if (details.hotelPercentage > 40) {
-    suggestions.push('住宿占比高，可以尝试青旅、连锁酒店或提前预订')
+  if (details.hotelPercentage > 38) {
+    suggestions.push('住宿支出占比较高，可以尝试青旅、连锁酒店或提前预订')
   }
 
-  if (details.foodPercentage > 30) {
-    suggestions.push('餐饮占比高，可以适当使用超市和便利店')
+  if (details.foodPercentage > 28) {
+    suggestions.push('餐饮预算较高，可以适当使用超市、便利店或包含早餐的住宿')
   }
 
-  if (details.flightPercentage > 40) {
-    suggestions.push('机票占比高，提前关注促销和不同出发城市')
+  if (details.flightPercentage > 35) {
+    suggestions.push('往返交通占比较高，可以关注不同出发城市、促销机票或中转方案')
   }
 
-  if (details.otherPercentage > 30) {
-    suggestions.push('其他费用占比高，建议拆分门票、交通和购物预算')
+  if (details.localTransportPercentage > 18) {
+    suggestions.push('当地交通费用较高，可以考虑公共交通卡或减少频繁跨城')
+  }
+
+  if (details.activityPercentage > 16) {
+    suggestions.push('体验项目较多，可以区分必去项目和可选项目')
+  }
+
+  if (details.visaInsurancePercentage > 12) {
+    suggestions.push('检查是否重复购买保险或是否存在更适合的签证方案')
+  }
+
+  if (details.shoppingReservePercentage > 18) {
+    suggestions.push('建议为购物设置单独上限，并保留必要应急资金')
   }
 
   if (suggestions.length === 1) {

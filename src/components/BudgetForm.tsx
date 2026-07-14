@@ -9,14 +9,7 @@ type BudgetFormProps = {
   isDirty: boolean
 }
 
-const fields: Array<{
-  field: BudgetField
-  label: string
-  helper: string
-  min: string
-  unit: string
-  placeholder: string
-}> = [
+const travelFields: FieldConfig[] = [
   {
     field: 'days',
     label: '旅行天数',
@@ -25,6 +18,17 @@ const fields: Array<{
     unit: '天',
     placeholder: '1',
   },
+  {
+    field: 'budgetLimit',
+    label: '总预算上限',
+    helper: '你计划为这次旅行最多花多少钱',
+    min: '0',
+    unit: '元',
+    placeholder: '0',
+  },
+]
+
+const primaryFields: FieldConfig[] = [
   {
     field: 'hotelCost',
     label: '酒店每晚费用',
@@ -49,23 +53,76 @@ const fields: Array<{
     unit: '元',
     placeholder: '0',
   },
+]
+
+const supplementalFields: FieldConfig[] = [
   {
-    field: 'otherCost',
-    label: '其他费用',
-    helper: '门票、当地交通、签证和购物等',
+    field: 'localTransportCost',
+    label: '当地交通费用',
+    helper: '地铁、公交、打车、租车和城市间短途交通',
     min: '0',
     unit: '元',
     placeholder: '0',
   },
   {
-    field: 'budgetLimit',
-    label: '总预算上限',
-    helper: '你计划为这次旅行最多花多少钱',
+    field: 'activityCost',
+    label: '门票与活动费用',
+    helper: '景点门票、演出、体验项目和一日游',
+    min: '0',
+    unit: '元',
+    placeholder: '0',
+  },
+  {
+    field: 'visaInsuranceCost',
+    label: '签证与保险费用',
+    helper: '签证、旅行保险和相关手续费用',
+    min: '0',
+    unit: '元',
+    placeholder: '0',
+  },
+  {
+    field: 'shoppingReserveCost',
+    label: '购物及备用费用',
+    helper: '购物、纪念品以及紧急备用资金',
     min: '0',
     unit: '元',
     placeholder: '0',
   },
 ]
+
+type FieldConfig = {
+  field: BudgetField
+  label: string
+  helper: string
+  min: string
+  unit: string
+  placeholder: string
+}
+
+function renderFields(
+  fields: FieldConfig[],
+  input: BudgetInput,
+  onChange: (field: BudgetField, value: string) => void,
+  onBlur: (field: BudgetField) => void,
+) {
+  return fields.map((item) => (
+    <label className="field" key={item.field}>
+      <span className="field-label">{item.label}</span>
+      <span className="field-helper">{item.helper}</span>
+      <div className="input-with-unit">
+        <input
+          type="number"
+          min={item.min}
+          placeholder={item.placeholder}
+          value={input[item.field]}
+          onChange={(event) => onChange(item.field, event.target.value)}
+          onBlur={() => onBlur(item.field)}
+        />
+        <span>{item.unit}</span>
+      </div>
+    </label>
+  ))
+}
 
 function BudgetForm({
   input,
@@ -82,24 +139,18 @@ function BudgetForm({
         <small>金额为空时按0计算</small>
       </div>
 
-      <div className="form-grid">
-        {fields.map((item) => (
-          <label className="field" key={item.field}>
-            <span className="field-label">{item.label}</span>
-            <span className="field-helper">{item.helper}</span>
-            <div className="input-with-unit">
-              <input
-                type="number"
-                min={item.min}
-                placeholder={item.placeholder}
-                value={input[item.field]}
-                onChange={(event) => onChange(item.field, event.target.value)}
-                onBlur={() => onBlur(item.field)}
-              />
-              <span>{item.unit}</span>
-            </div>
-          </label>
-        ))}
+      <div className="form-grid form-grid-two">
+        {renderFields(travelFields, input, onChange, onBlur)}
+      </div>
+
+      <div className="form-section-title">主要费用</div>
+      <div className="form-grid form-grid-two">
+        {renderFields(primaryFields, input, onChange, onBlur)}
+      </div>
+
+      <div className="form-section-title">补充费用</div>
+      <div className="form-grid form-grid-two">
+        {renderFields(supplementalFields, input, onChange, onBlur)}
       </div>
 
       <div className="action-row">

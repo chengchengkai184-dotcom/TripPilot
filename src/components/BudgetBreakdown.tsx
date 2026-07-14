@@ -21,15 +21,33 @@ function BudgetBreakdown({ details }: BudgetBreakdownProps) {
     },
     {
       icon: '✈️',
-      name: '机票',
+      name: '往返机票',
       amount: details.flightTotal,
       percentage: details.flightPercentage,
     },
     {
-      icon: '🎁',
-      name: '其他',
-      amount: details.otherTotal,
-      percentage: details.otherPercentage,
+      icon: '🚇',
+      name: '当地交通',
+      amount: details.localTransportTotal,
+      percentage: details.localTransportPercentage,
+    },
+    {
+      icon: '🎟️',
+      name: '门票与活动',
+      amount: details.activityTotal,
+      percentage: details.activityPercentage,
+    },
+    {
+      icon: '🛡️',
+      name: '签证与保险',
+      amount: details.visaInsuranceTotal,
+      percentage: details.visaInsurancePercentage,
+    },
+    {
+      icon: '🛍️',
+      name: '购物及备用',
+      amount: details.shoppingReserveTotal,
+      percentage: details.shoppingReservePercentage,
     },
   ]
 

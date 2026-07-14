@@ -53,6 +53,10 @@ function QuickPreset({
                 <dt>住宿约</dt>
                 <dd>{formatCurrency(plan.hotelPerNight)} / 晚</dd>
               </div>
+              <div>
+                <dt>活动与交通约</dt>
+                <dd>{formatCurrency(plan.activityTransportTotal)}</dd>
+              </div>
             </dl>
             {plan.targetTotal === 0 && <em>请先填写总预算上限</em>}
           </button>

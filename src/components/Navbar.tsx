@@ -1,8 +1,16 @@
+export type AppModule = 'budget' | 'itinerary'
+
 type NavbarProps = {
+  activeModule: AppModule
+  onModuleChange: (module: AppModule) => void
   onComingSoon: () => void
 }
 
-function Navbar({ onComingSoon }: NavbarProps) {
+function Navbar({
+  activeModule,
+  onModuleChange,
+  onComingSoon,
+}: NavbarProps) {
   return (
     <header className="navbar">
       <div className="brand" aria-label="TripPilot">
@@ -11,10 +19,18 @@ function Navbar({ onComingSoon }: NavbarProps) {
       </div>
 
       <nav className="nav-links" aria-label="主导航">
-        <button className="nav-link active" type="button">
+        <button
+          className={`nav-link ${activeModule === 'budget' ? 'active' : ''}`}
+          type="button"
+          onClick={() => onModuleChange('budget')}
+        >
           预算规划
         </button>
-        <button className="nav-link upcoming" type="button" onClick={onComingSoon}>
+        <button
+          className={`nav-link ${activeModule === 'itinerary' ? 'active' : ''}`}
+          type="button"
+          onClick={() => onModuleChange('itinerary')}
+        >
           AI行程
         </button>
         <button className="nav-link upcoming" type="button" onClick={onComingSoon}>

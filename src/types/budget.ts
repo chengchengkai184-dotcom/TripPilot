@@ -3,7 +3,10 @@ export type BudgetInput = {
   hotelCost: string
   foodCost: string
   flightCost: string
-  otherCost: string
+  localTransportCost: string
+  activityCost: string
+  visaInsuranceCost: string
+  shoppingReserveCost: string
   budgetLimit: string
 }
 
@@ -33,13 +36,19 @@ export type BudgetDetails = {
   hotelTotal: number
   foodTotal: number
   flightTotal: number
-  otherTotal: number
+  localTransportTotal: number
+  activityTotal: number
+  visaInsuranceTotal: number
+  shoppingReserveTotal: number
   total: number
   dailyBudget: number
   hotelPercentage: number
   foodPercentage: number
   flightPercentage: number
-  otherPercentage: number
+  localTransportPercentage: number
+  activityPercentage: number
+  visaInsurancePercentage: number
+  shoppingReservePercentage: number
   target: BudgetTarget
 }
 
@@ -59,7 +68,10 @@ export type PresetConfig = {
     hotel: number
     food: number
     flight: number
-    other: number
+    localTransport: number
+    activity: number
+    visaInsurance: number
+    shoppingReserve: number
   }
 }
 
@@ -71,13 +83,26 @@ export type GeneratedPresetPlan = {
   hotelPerNight: number
   foodPerDay: number
   flightCost: number
-  otherCost: number
+  localTransportCost: number
+  activityCost: number
+  visaInsuranceCost: number
+  shoppingReserveCost: number
+  activityTransportTotal: number
   nights: number
-  values: Pick<BudgetInput, 'hotelCost' | 'foodCost' | 'flightCost' | 'otherCost'>
+  values: Pick<
+    BudgetInput,
+    | 'hotelCost'
+    | 'foodCost'
+    | 'flightCost'
+    | 'localTransportCost'
+    | 'activityCost'
+    | 'visaInsuranceCost'
+    | 'shoppingReserveCost'
+  >
 }
 
 export type StoredBudgetState = {
-  schemaVersion: 3
+  schemaVersion: 4
   input: BudgetInput
   selectedPresetName: PresetName | null
   isManuallyAdjusted: boolean
