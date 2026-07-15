@@ -13,8 +13,51 @@ import type {
   ItineraryOutline,
 } from '../types/itinerary'
 
-async function parseJsonResponse<T>(response: Response): Promise<T> {
-  return (await response.json()) as T
+type ApiErrorLike = {
+  success: false
+  error: {
+    message: string
+  }
+}
+
+function isApiErrorLike(value: unknown): value is ApiErrorLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'success' in value &&
+    (value as { success: unknown }).success === false &&
+    'error' in value &&
+    typeof (value as { error: unknown }).error === 'object' &&
+    (value as { error: { message?: unknown } }).error !== null &&
+    typeof (value as { error: { message?: unknown } }).error.message ===
+      'string'
+  )
+}
+
+export async function parseApiResponse<T>(response: Response): Promise<T> {
+  const body = await response.text()
+
+  if (body.trim() === '') {
+    throw new Error('服务器返回了空响应，请检查后端日志。')
+  }
+
+  let parsedBody: unknown
+
+  try {
+    parsedBody = JSON.parse(body)
+  } catch {
+    throw new Error('服务器返回了无法解析的数据。')
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      isApiErrorLike(parsedBody)
+        ? parsedBody.error.message
+        : '服务器请求失败，请稍后重试。',
+    )
+  }
+
+  return parsedBody as T
 }
 
 function toErrorMessage(response: GenerateOutlineResponse | GenerateDaysResponse) {
@@ -36,7 +79,7 @@ export async function requestItineraryOutline(
     body: JSON.stringify(buildGenerateItineraryPayload(input, budgetContext)),
     signal,
   })
-  const result = await parseJsonResponse<GenerateOutlineResponse>(response)
+  const result = await parseApiResponse<GenerateOutlineResponse>(response)
 
   if (!response.ok || result.success === false) {
     throw new Error(toErrorMessage(result))
@@ -65,7 +108,7 @@ export async function requestItineraryDays(
     body: JSON.stringify(payload),
     signal,
   })
-  const result = await parseJsonResponse<GenerateDaysResponse>(response)
+  const result = await parseApiResponse<GenerateDaysResponse>(response)
 
   if (!response.ok || result.success === false) {
     throw new Error(toErrorMessage(result))

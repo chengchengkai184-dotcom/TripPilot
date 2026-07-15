@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type {
   DailyItinerary,
   ItineraryActivity,
@@ -40,8 +41,10 @@ function DailyItineraryCard({
   isOpen,
   onToggle,
 }: DailyItineraryCardProps) {
+  const isPending = plan.morning.title === '待生成'
+
   return (
-    <article className="daily-card">
+    <article className={`daily-card ${isPending ? 'daily-card-pending' : ''}`}>
       <button className="daily-card-header" type="button" onClick={onToggle}>
         <span>
           Day {plan.day}
@@ -68,6 +71,14 @@ function DailyItineraryCard({
             ))}
           </div>
           <aside className="day-side">
+            <div className="map-panel">
+              <span>地图区域</span>
+              <p>{plan.area || '待定城市'}</p>
+              <small>
+                {plan.photography.recommendedLocation ||
+                  '地图将在后续版本接入，目前请结合城市和区域自行核验路线。'}
+              </small>
+            </div>
             <div>
               <span>预算</span>
               <p>{formatCurrency(plan.estimatedBudget.total)}</p>
@@ -116,4 +127,4 @@ function DailyItineraryCard({
   )
 }
 
-export default DailyItineraryCard
+export default memo(DailyItineraryCard)

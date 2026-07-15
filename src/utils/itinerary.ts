@@ -770,6 +770,20 @@ export function buildGenerateItineraryPayload(
   return payload
 }
 
+async function parseLegacyApiResponse<T>(response: Response): Promise<T> {
+  const body = await response.text()
+
+  if (body.trim() === '') {
+    throw new Error('服务器返回了空响应，请检查后端日志。')
+  }
+
+  try {
+    return JSON.parse(body) as T
+  } catch {
+    throw new Error('服务器返回了无法解析的数据。')
+  }
+}
+
 export async function requestGeneratedItinerary(
   input: ItineraryInput,
   budgetContext?: BudgetContext,
@@ -781,7 +795,7 @@ export async function requestGeneratedItinerary(
     },
     body: JSON.stringify(buildGenerateItineraryPayload(input, budgetContext)),
   })
-  const result = (await response.json()) as GenerateItineraryResponse
+  const result = await parseLegacyApiResponse<GenerateItineraryResponse>(response)
 
   if (!response.ok || result.success === false) {
     throw new Error(
