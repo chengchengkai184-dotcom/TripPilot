@@ -23,6 +23,7 @@ export type GenerateItineraryRequest = {
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
   | 'MISSING_API_KEY'
+  | 'OUTLINE_TRUNCATED'
   | 'DEEPSEEK_RATE_LIMIT'
   | 'DEEPSEEK_BALANCE'
   | 'DEEPSEEK_TIMEOUT'
@@ -175,10 +176,8 @@ const allowedOutlineKeys = [
   'cities',
   'route',
   'overview',
-  'budgetPlan',
   'dayOutlines',
   'warning',
-  'verificationNotice',
 ]
 const allowedDaysKeys = ['days']
 
@@ -298,8 +297,39 @@ function normalizeDayOutline(value: unknown, index: number): DayOutline {
     date: toStringValue(value.date),
     city: toStringValue(value.city),
     theme: toStringValue(value.theme),
-    mainAreas: toStringArray(value.mainAreas),
-    targetBudget: toSafeMoney(value.targetBudget),
+    mainAreas: [],
+    targetBudget: 0,
+  }
+}
+
+function allocateTargetBudgets(days: number, budget: number) {
+  if (days <= 0) {
+    return []
+  }
+
+  if (budget <= 0) {
+    return Array.from({ length: days }, () => 0)
+  }
+
+  const baseBudget = Math.floor(budget / days)
+  const budgets = Array.from({ length: days }, () => baseBudget)
+  const usedBudget = baseBudget * days
+
+  budgets[budgets.length - 1] += budget - usedBudget
+
+  return budgets
+}
+
+function buildSimpleBudgetPlan(days: number, budget: number) {
+  const total = toSafeMoney(budget)
+
+  return {
+    accommodation: 0,
+    food: 0,
+    transport: 0,
+    activities: 0,
+    other: total,
+    total: days > 0 ? total : 0,
   }
 }
 
@@ -315,7 +345,7 @@ function normalizeOutlineLike(value: unknown): ItineraryOutline | null {
       ? value.cities.filter(isRecord).map((city) => ({
           name: toStringValue(city.name),
           days: Math.max(Math.trunc(toFiniteNumber(city.days)), 0),
-          reason: toStringValue(city.reason),
+          reason: '',
         }))
       : [],
     route: toStringArray(value.route),
@@ -386,20 +416,24 @@ export function validateDaysRequestBody(body: unknown): {
     return { error: '每批最多生成3天详情。' }
   }
 
-  const days = body.days.map((day, index) => {
+  const days: DayOutline[] = []
+
+  for (let index = 0; index < body.days.length; index += 1) {
+    const day = body.days[index]
+
     if (!isRecord(day)) {
-      throw new Error(`批次第${index + 1}项格式不正确。`)
+      return { error: `批次第${index + 1}项格式不正确。` }
     }
 
-    return {
+    days.push({
       day: Math.max(Math.trunc(toFiniteNumber(day.day)), 1),
       date: toStringValue(day.date),
       city: toStringValue(day.city),
       theme: toStringValue(day.theme),
       mainAreas: toStringArray(day.mainAreas),
       targetBudget: toSafeMoney(day.targetBudget),
-    }
-  })
+    })
+  }
 
   return {
     data: {
@@ -602,27 +636,35 @@ export function normalizeOutlineOutput(
     throw new Error('骨架天数与输入不一致。')
   }
 
-  const budgetPlan = normalizeBudgetPlan(output.budgetPlan)
+  const targetBudgets = allocateTargetBudgets(request.days, request.budget)
 
   return {
-    tripTitle: toStringValue(output.tripTitle, `${request.destination}旅行行程`),
+    tripTitle: toStringValue(
+      output.tripTitle,
+      `${request.destination}旅行行程`,
+    ).slice(0, 20),
     destination: toStringValue(output.destination, request.destination),
     cities: Array.isArray(output.cities)
       ? output.cities.filter(isRecord).map((city) => ({
           name: toStringValue(city.name),
           days: Math.max(Math.trunc(toFiniteNumber(city.days)), 0),
-          reason: toStringValue(city.reason),
+          reason: '',
         }))
       : [],
     route: toStringArray(output.route),
-    overview: toStringValue(output.overview),
-    budgetPlan,
-    dayOutlines: output.dayOutlines.map(normalizeDayOutline),
-    warning: toStringValue(output.warning),
-    verificationNotice: toStringValue(
-      output.verificationNotice,
-      verificationNotice,
-    ),
+    overview: toStringValue(output.overview).slice(0, 80),
+    budgetPlan: buildSimpleBudgetPlan(request.days, request.budget),
+    dayOutlines: output.dayOutlines.map((day, index) => {
+      const outline = normalizeDayOutline(day, index)
+
+      return {
+        ...outline,
+        theme: outline.theme.slice(0, 15),
+        targetBudget: targetBudgets[index] ?? 0,
+      }
+    }),
+    warning: toStringValue(output.warning).slice(0, 80),
+    verificationNotice,
     generatedAt: new Date().toISOString(),
     model,
   }

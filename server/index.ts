@@ -5,6 +5,7 @@ import {
   generateDeepSeekItinerary,
   generateItineraryDays,
   generateItineraryOutline,
+  getLastDeepSeekCallMeta,
   DeepSeekError,
 } from './deepseek.js'
 import {
@@ -22,12 +23,20 @@ const baseURL = process.env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com'
 const model = process.env.DEEPSEEK_MODEL ?? 'deepseek-v4-flash'
 
 app.use(cors())
+app.use((request, response, next) => {
+  response.locals.requestId =
+    typeof request.headers['x-request-id'] === 'string'
+      ? request.headers['x-request-id']
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  next()
+})
 app.use(express.json({ limit: '1mb' }))
 
 app.get('/api/health', (_request, response) => {
-  response.json({
+  return response.json({
     success: true,
     service: 'TripPilot API',
+    model,
   })
 })
 
@@ -54,102 +63,202 @@ function getDeepSeekConfig(response: express.Response) {
 }
 
 function handleApiError(error: unknown, response: express.Response) {
+  const requestId = String(response.locals.requestId ?? 'unknown')
+
+  if (response.headersSent) {
+    console.error(`[${requestId}] response already sent`)
+    return
+  }
+
   if (error instanceof DeepSeekError) {
+    console.error(`[${requestId}] ${error.code}: ${error.message}`)
     response.status(error.status).json(buildErrorResponse(error.code, error.message))
     return
   }
 
+  console.error(
+    `[${requestId}] SERVER_ERROR: ${
+      error instanceof Error ? error.message : 'unknown error'
+    }`,
+  )
   response
     .status(500)
     .json(buildErrorResponse('SERVER_ERROR', '服务端处理失败，请稍后重试。'))
 }
 
 app.post('/api/generate-itinerary-outline', async (request, response) => {
-  const validation = validateRequestBody(request.body)
-
-  if (validation.error !== undefined || validation.data === undefined) {
-    response
-      .status(400)
-      .json(buildErrorResponse('VALIDATION_ERROR', validation.error ?? '请求无效。'))
-    return
-  }
-
-  const config = getDeepSeekConfig(response)
-
-  if (config === null) {
-    return
-  }
-
   try {
+    const validation = validateRequestBody(request.body)
+
+    if (validation.error !== undefined || validation.data === undefined) {
+      return response
+        .status(400)
+        .json(
+          buildErrorResponse('VALIDATION_ERROR', validation.error ?? '请求无效。'),
+        )
+    }
+
+    const config = getDeepSeekConfig(response)
+
+    if (config === null) {
+      return
+    }
+
     const outline = await generateItineraryOutline(validation.data, config)
     const result: ApiSuccessResponse<typeof outline> = {
       success: true,
       data: outline,
     }
 
-    response.json(result)
+    return response.json(result)
   } catch (error) {
-    handleApiError(error, response)
+    return handleApiError(error, response)
+  }
+})
+
+app.post('/api/debug-itinerary-outline', async (request, response) => {
+  if (process.env.NODE_ENV === 'production') {
+    return response
+      .status(404)
+      .json(
+        buildErrorResponse('VALIDATION_ERROR', '调试接口仅在开发环境可用。'),
+      )
+  }
+
+  try {
+    const validation = validateRequestBody(request.body)
+
+    if (validation.error !== undefined || validation.data === undefined) {
+      return response
+        .status(400)
+        .json(
+          buildErrorResponse(
+            'VALIDATION_ERROR',
+            validation.error ?? '请求无效。',
+          ),
+        )
+    }
+
+    const config = getDeepSeekConfig(response)
+
+    if (config === null) {
+      return
+    }
+
+    try {
+      const outline = await generateItineraryOutline(validation.data, config)
+      return response.json({
+        success: true,
+        data: {
+          meta: getLastDeepSeekCallMeta(),
+          parsed: {
+            tripTitle: outline.tripTitle,
+            routeLength: outline.route.length,
+            cityCount: outline.cities.length,
+            dayOutlineCount: outline.dayOutlines.length,
+            warning: outline.warning,
+          },
+        },
+      })
+    } catch (error) {
+      return handleApiError(error, response)
+    }
+  } catch (error) {
+    return handleApiError(error, response)
   }
 })
 
 app.post('/api/generate-itinerary-days', async (request, response) => {
-  const validation = validateDaysRequestBody(request.body)
-
-  if (validation.error !== undefined || validation.data === undefined) {
-    response
-      .status(400)
-      .json(buildErrorResponse('VALIDATION_ERROR', validation.error ?? '请求无效。'))
-    return
-  }
-
-  const config = getDeepSeekConfig(response)
-
-  if (config === null) {
-    return
-  }
-
   try {
+    const validation = validateDaysRequestBody(request.body)
+
+    if (validation.error !== undefined || validation.data === undefined) {
+      return response
+        .status(400)
+        .json(
+          buildErrorResponse('VALIDATION_ERROR', validation.error ?? '请求无效。'),
+        )
+    }
+
+    const config = getDeepSeekConfig(response)
+
+    if (config === null) {
+      return
+    }
+
     const days = await generateItineraryDays(validation.data, config)
     const result: ApiSuccessResponse<typeof days> = {
       success: true,
       data: days,
     }
 
-    response.json(result)
+    return response.json(result)
   } catch (error) {
-    handleApiError(error, response)
+    return handleApiError(error, response)
   }
 })
 
 app.post('/api/generate-itinerary', async (request, response) => {
-  const validation = validateRequestBody(request.body)
-
-  if (validation.error !== undefined || validation.data === undefined) {
-    response
-      .status(400)
-      .json(buildErrorResponse('VALIDATION_ERROR', validation.error ?? '请求无效。'))
-    return
-  }
-
-  const config = getDeepSeekConfig(response)
-
-  if (config === null) {
-    return
-  }
-
   try {
+    const validation = validateRequestBody(request.body)
+
+    if (validation.error !== undefined || validation.data === undefined) {
+      return response
+        .status(400)
+        .json(
+          buildErrorResponse('VALIDATION_ERROR', validation.error ?? '请求无效。'),
+        )
+    }
+
+    const config = getDeepSeekConfig(response)
+
+    if (config === null) {
+      return
+    }
+
     const itinerary = await generateDeepSeekItinerary(validation.data, config)
     const result: ApiSuccessResponse<typeof itinerary> = {
       success: true,
       data: itinerary,
     }
 
-    response.json(result)
+    return response.json(result)
   } catch (error) {
-    handleApiError(error, response)
+    return handleApiError(error, response)
   }
 })
+
+app.use('/api', (_request, response) => {
+  return response
+    .status(404)
+    .json(buildErrorResponse('VALIDATION_ERROR', '接口不存在。'))
+})
+
+app.use(
+  (
+    error: unknown,
+    _request: express.Request,
+    response: express.Response,
+    next: express.NextFunction,
+  ) => {
+    void next
+    const requestId = String(response.locals.requestId ?? 'unknown')
+
+    if (response.headersSent) {
+      console.error(`[${requestId}] ERR_HTTP_HEADERS_SENT`)
+      return
+    }
+
+    console.error(
+      `[${requestId}] UNHANDLED_ERROR: ${
+        error instanceof Error ? error.message : 'unknown error'
+      }`,
+    )
+    return response
+      .status(500)
+      .json(buildErrorResponse('SERVER_ERROR', '服务端处理失败，请稍后重试。'))
+  },
+)
 
 app.listen(port, () => {
   console.log(`TripPilot API server is running on http://localhost:${port}`)

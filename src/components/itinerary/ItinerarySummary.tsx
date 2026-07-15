@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { GeneratedItinerary } from '../../types/itinerary'
 import { formatCurrency } from '../../utils/format'
 
@@ -76,4 +77,4 @@ function ItinerarySummary({ itinerary }: ItinerarySummaryProps) {
   )
 }
 
-export default ItinerarySummary
+export default memo(ItinerarySummary)

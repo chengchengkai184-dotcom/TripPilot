@@ -203,6 +203,8 @@ function App() {
   const [cachedItinerary, setCachedItinerary] = useState<GeneratedItinerary | null>(
     null,
   )
+  const [isShowingPreviousItinerary, setIsShowingPreviousItinerary] =
+    useState(false)
   const [notice, setNotice] = useState('')
   const abortControllerRef = useRef<AbortController | null>(null)
   const presetPlans = useMemo(() => generatePresetPlans(budgetInput), [budgetInput])
@@ -329,6 +331,7 @@ function App() {
     setItineraryInput(nextInput)
     setItineraryRequestError('')
     setCachedItinerary(null)
+    setIsShowingPreviousItinerary(false)
   }
 
   function updateProgress(nextProgress: Partial<GenerationProgress>) {
@@ -499,6 +502,7 @@ function App() {
     abortControllerRef.current = controller
     setIsGeneratingItinerary(true)
     setIsEditingItinerary(false)
+    setIsShowingPreviousItinerary(generatedItinerary !== null)
     setGenerationProgress({
       stage: 'outline',
       message: '正在分析目的地与路线……',
@@ -526,6 +530,7 @@ function App() {
       }
 
       setGeneratedItinerary(baseItinerary)
+      setIsShowingPreviousItinerary(false)
       updateProgress({
         stage: 'outline-complete',
         message: `路线方案已完成，用时${outlineSeconds}秒`,
@@ -685,6 +690,7 @@ function App() {
     }
 
     setGeneratedItinerary(cachedItinerary)
+    setIsShowingPreviousItinerary(false)
     setIsEditingItinerary(false)
     setItineraryRequestError('')
   }
@@ -704,6 +710,7 @@ function App() {
     setGeneratedItinerary(null)
     setItineraryErrors({})
     setItineraryRequestError('')
+    setIsShowingPreviousItinerary(false)
     setIsEditingItinerary(true)
   }
 
@@ -750,6 +757,7 @@ function App() {
           requestError={itineraryRequestError}
           isLoading={isGeneratingItinerary}
           progress={generationProgress}
+          isPreviousResult={isShowingPreviousItinerary}
           onEdit={() => setIsEditingItinerary(true)}
           onRegenerate={handleRegenerateItinerary}
           onCancel={handleCancelGeneration}

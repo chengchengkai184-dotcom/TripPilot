@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { ItineraryBudgetSummary } from '../../types/itinerary'
 import { formatCurrency, formatPercentage } from '../../utils/format'
 
@@ -58,4 +59,4 @@ function BudgetOverview({ summary, note }: BudgetOverviewProps) {
   )
 }
 
-export default BudgetOverview
+export default memo(BudgetOverview)

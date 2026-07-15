@@ -27,9 +27,20 @@ type DeepSeekConfig = {
   model: string
 }
 
+type DeepSeekCallMeta = {
+  stage: string
+  days: number
+  model: string
+  max_tokens: number
+  finish_reason: string | null | undefined
+  completion_tokens: number
+  elapsedMs: number
+}
+
 let cachedClient: OpenAI | null = null
 let cachedClientKey = ''
 let cachedClientBaseUrl = ''
+let lastDeepSeekCallMeta: DeepSeekCallMeta | null = null
 
 function getClient(config: DeepSeekConfig) {
   if (
@@ -176,6 +187,22 @@ async function createJsonCompletion(
   )
 }
 
+function getOutlineMaxTokens(days: number) {
+  if (days <= 5) {
+    return 2000
+  }
+
+  if (days <= 10) {
+    return 3500
+  }
+
+  return 5000
+}
+
+function isDebugEnabled() {
+  return process.env.DEBUG === 'true'
+}
+
 async function getJsonContent(
   client: OpenAI,
   model: string,
@@ -183,6 +210,9 @@ async function getJsonContent(
   maxTokens: number,
   timeout: number,
   truncatedMessage: string,
+  stage: string,
+  days: number,
+  truncatedCode: ApiErrorCode = 'DEEPSEEK_TRUNCATED',
 ) {
   const startedAt = Date.now()
   const response = await createJsonCompletion(
@@ -195,18 +225,30 @@ async function getJsonContent(
   const choice = response.choices[0]
   const elapsedMs = Date.now() - startedAt
 
+  const completionTokens = response.usage?.completion_tokens ?? 0
+  lastDeepSeekCallMeta = {
+    stage,
+    days,
+    model,
+    max_tokens: maxTokens,
+    finish_reason: choice?.finish_reason,
+    completion_tokens: completionTokens,
+    elapsedMs,
+  }
+
   console.log(
-    JSON.stringify({
-      stage: 'deepseek',
-      model,
-      finish_reason: choice?.finish_reason,
-      usage: response.usage,
-      elapsedMs,
-    }),
+    JSON.stringify(
+      isDebugEnabled()
+        ? {
+            ...lastDeepSeekCallMeta,
+            usage: response.usage,
+          }
+        : lastDeepSeekCallMeta,
+    ),
   )
 
   if (choice?.finish_reason === 'length') {
-    throw new DeepSeekError('DEEPSEEK_TRUNCATED', truncatedMessage)
+    throw new DeepSeekError(truncatedCode, truncatedMessage)
   }
 
   const content = choice?.message.content
@@ -219,6 +261,30 @@ async function getJsonContent(
   }
 
   return content
+}
+
+export function getLastDeepSeekCallMeta() {
+  return lastDeepSeekCallMeta
+}
+
+async function getOutlineContent(
+  client: OpenAI,
+  model: string,
+  messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+  maxTokens: number,
+  days: number,
+) {
+  return getJsonContent(
+    client,
+    model,
+    messages,
+    maxTokens,
+    60000,
+    '路线规划内容异常，请重新尝试。若仍失败，请减少目的地数量。',
+    'outline',
+    days,
+    'OUTLINE_TRUNCATED',
+  )
 }
 
 export async function generateDeepSeekItinerary(
@@ -308,10 +374,8 @@ export async function generateItineraryOutline(
 ): Promise<ItineraryOutline> {
   try {
     const client = getClient(config)
-    const firstContent = await getJsonContent(
-      client,
-      config.model,
-      [
+    const maxTokens = getOutlineMaxTokens(request.days)
+    const firstMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
         {
           role: 'system',
           content: buildOutlineSystemPrompt(),
@@ -320,20 +384,33 @@ export async function generateItineraryOutline(
           role: 'user',
           content: buildOutlinePrompt(request),
         },
-      ],
-      Math.min(7000, Math.max(2500, request.days * 260)),
-      60000,
-      '路线骨架输出被截断，请减少目的地或天数后重试。',
-    )
+      ]
+    let firstContent = ''
 
     try {
+      firstContent = await getOutlineContent(
+        client,
+        config.model,
+        firstMessages,
+        maxTokens,
+        request.days,
+      )
+
       return normalizeOutlineOutput(
         parseJsonContent(firstContent),
         request,
         config.model,
       )
-    } catch {
-      const repairContent = await getJsonContent(
+    } catch (error) {
+      if (
+        error instanceof DeepSeekError &&
+        error.code !== 'OUTLINE_TRUNCATED' &&
+        error.code !== 'DEEPSEEK_JSON_ERROR'
+      ) {
+        throw error
+      }
+
+      const repairContent = await getOutlineContent(
         client,
         config.model,
         [
@@ -343,12 +420,11 @@ export async function generateItineraryOutline(
           },
           {
             role: 'user',
-            content: buildOutlineRepairPrompt(firstContent, request),
+            content: buildOutlineRepairPrompt(request),
           },
         ],
-        Math.min(7000, Math.max(2500, request.days * 260)),
-        60000,
-        '路线骨架修复输出被截断，请减少目的地或天数后重试。',
+        Math.round(maxTokens * 1.3),
+        request.days,
       )
 
       try {
@@ -391,6 +467,8 @@ export async function generateItineraryDays(
       4500,
       90000,
       '当前批次输出被截断，请重新生成这一批。',
+      'days',
+      request.days.length,
     )
 
     try {
@@ -412,6 +490,8 @@ export async function generateItineraryDays(
         4500,
         90000,
         '当前批次修复输出被截断，请重新生成这一批。',
+        'days',
+        request.days.length,
       )
 
       try {

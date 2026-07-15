@@ -153,82 +153,60 @@ ${rawContent.slice(0, 12000)}`
 }
 
 export function buildOutlineSystemPrompt() {
-  return `你是一名专业旅行规划师和路线预算顾问。
+  return `你是一名旅行路线规划师。任务只生成旅行路线骨架JSON，不生成详细行程。
 
-你必须输出合法JSON，不能输出Markdown代码块，不能输出JSON以外的解释文字。
+要求：
+1. 判断单城市、多城市或区域。
+2. 安排合理城市顺序。
+3. 将旅行天数分配到各城市。
+4. 每天只生成城市和简短主题。
+5. 不生成景点详情。
+6. 不生成交通班次。
+7. 不生成营业时间。
+8. 不生成详细预算。
+9. JSON必须完整闭合。
+10. 输出必须简洁，不输出Markdown。
 
-你现在只生成行程骨架，不生成上午、下午、晚上详情。
-
-路线要求：
-1. 判断目的地是单城市、多城市还是区域。
-2. 多城市时先决定合理顺序和停留天数。
-3. 根据旅行天数分配城市，不要一天频繁跨越远距离城市。
-4. 跨城日减少景点密度。
-5. 如果天数不足以舒适覆盖全部目的地，在warning中明确建议减少城市数量。
-6. 不伪造具体班次、实时票价、营业时间、酒店库存或天气。
-7. 交通信息标注出发前核验。
-8. dayOutlines长度必须严格等于用户输入天数。
-9. 所有金额必须是number。
-
-JSON结构必须严格为：
+最小示例：
 {
-  "tripTitle": "string",
-  "destination": "string",
-  "cities": [
-    {
-      "name": "string",
-      "days": 0,
-      "reason": "string"
-    }
-  ],
-  "route": ["string"],
-  "overview": "string",
-  "budgetPlan": {
-    "accommodation": 0,
-    "food": 0,
-    "transport": 0,
-    "activities": 0,
-    "other": 0,
-    "total": 0
-  },
+  "tripTitle": "上海短途行程",
+  "destination": "上海",
+  "overview": "围绕市区经典区域安排轻量路线。",
+  "route": ["上海"],
+  "cities": [{"name": "上海", "days": 2}],
   "dayOutlines": [
-    {
-      "day": 1,
-      "date": "YYYY-MM-DD",
-      "city": "string",
-      "theme": "string",
-      "mainAreas": ["string"],
-      "targetBudget": 0
-    }
+    {"day": 1, "date": "YYYY-MM-DD", "city": "上海", "theme": "城市初识", "targetBudget": 0},
+    {"day": 2, "date": "YYYY-MM-DD", "city": "上海", "theme": "街区漫游", "targetBudget": 0}
   ],
-  "warning": "string",
-  "verificationNotice": "部分营业时间、价格和交通信息可能变化，请在出发前通过官方渠道核验。"
+  "warning": ""
 }`
 }
 
 export function buildOutlinePrompt(request: GenerateItineraryRequest) {
-  const budgetContext = request.budgetContext
-    ? `预算规划参考：住宿${request.budgetContext.hotel}元，餐饮${request.budgetContext.food}元，往返交通${request.budgetContext.flight}元，当地交通${request.budgetContext.localTransport}元，活动${request.budgetContext.activities}元，签证保险${request.budgetContext.visaInsurance}元，购物备用${request.budgetContext.shoppingReserve}元。`
-    : '预算规划参考：用户未导入预算明细。'
-
-  return `请生成行程骨架JSON。
+  return `只生成路线骨架JSON。
 
 用户输入：
 - 目的地：${request.destination}
 - 出发日期：${request.startDate || '未指定'}
 - 旅行天数：${request.days}
 - 出行人数：${request.travelers}
-- 总预算：${request.budget}元
 - 旅行节奏：${paceCopy[request.pace]}
 - 旅行偏好：${request.preferences.join('、') || '未选择'}
 - 补充要求：${request.additionalRequirements || '无'}
-- ${budgetContext}
 
-请只返回骨架JSON：
+硬性规则：
+- 顶层字段只能是 tripTitle、destination、overview、route、cities、dayOutlines、warning
 - dayOutlines长度必须等于${request.days}
 - day必须从1连续递增
-- 不要生成每日详细描述
-- 不要增加额外顶层字段`
+- tripTitle最多20个中文字符
+- overview最多80个中文字符
+- theme最多15个中文字符
+- warning最多80个中文字符
+- route只包含城市或区域名称
+- cities只包含name和days
+- dayOutlines只包含day、date、city、theme、targetBudget
+- targetBudget全部填0，由程序本地计算
+- 不要生成景点、交通、餐饮、摄影、tips或预算分类`
 }
 
 export function buildDaysSystemPrompt() {
@@ -324,16 +302,16 @@ ${request.days
 请只返回本批days JSON，不要增加额外顶层字段。`
 }
 
-export function buildOutlineRepairPrompt(rawContent: string, request: GenerateItineraryRequest) {
-  return `上一次行程骨架无法解析。请只返回修复后的合法JSON，不要解释。
+export function buildOutlineRepairPrompt(request: GenerateItineraryRequest) {
+  return `上一次JSON被截断。请只返回最精简路线骨架，不要描述景点，不要解释原因。
 
 要求：
-- 顶层字段只能包含 tripTitle、destination、cities、route、overview、budgetPlan、dayOutlines、warning、verificationNotice
+- 顶层字段只能包含 tripTitle、destination、overview、route、cities、dayOutlines、warning
 - dayOutlines长度必须等于${request.days}
-- 金额必须是number
-
-原始内容：
-${rawContent.slice(0, 9000)}`
+- 每日只保留day、date、city、theme、targetBudget
+- targetBudget全部填0
+- 确保JSON完整闭合
+- 不要Markdown`
 }
 
 export function buildDaysRepairPrompt(rawContent: string, request: GenerateItineraryDaysRequest) {

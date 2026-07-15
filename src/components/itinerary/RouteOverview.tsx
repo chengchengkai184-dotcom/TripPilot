@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { ItineraryOutline } from '../../types/itinerary'
 
 type RouteOverviewProps = {
@@ -37,4 +38,4 @@ function RouteOverview({ outline }: RouteOverviewProps) {
   )
 }
 
-export default RouteOverview
+export default memo(RouteOverview)
